@@ -1,4 +1,8 @@
-﻿// Activhome Control - v0.1.1
+// Activhome Control - v0.1.2
+//
+// CHANGELOG v0.1.2 (release v0.2.3):
+// - CORRECTIF INSTALLATION: hacs.json enregistré sans BOM (caractère invisible en tête
+//   de fichier) ; HACS refusait la mise à jour (« missing the hacs.json file »).
 //
 // CHANGELOG v0.1.1:
 // - FIX: chargement automatique des composants Activhome Control.
@@ -7,7 +11,7 @@
 // Point d'entrée de la suite Activhome Control.
 
 (async () => {
-  const VERSION = "0.1.1";
+  const VERSION = "0.1.2";
 
   const baseUrl = new URL(".", import.meta.url);
 
