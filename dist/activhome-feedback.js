@@ -1,4 +1,4 @@
-// Activhome Feedback - v0.7.0
+// Activhome Feedback - v0.8.0
 //
 // Moteur global de feedback pour Home Assistant.
 //
@@ -12,6 +12,12 @@
 // - SUCCESS
 // - ERROR
 //
+// v0.8.0
+// - button-card reconnue : son au toucher d'une button-card qui a une
+//   action (sa carte ne se déclare pas bouton, elle restait muette)
+// - son « Navigation » pour une button-card qui change de page
+//   (action navigate) ou revient en arrière (history.back)
+//
 // v0.7.0
 // - séparation complète du feedback sonore et haptique
 // - ajout de haptic_enabled dans la configuration locale
@@ -22,7 +28,7 @@
 // Configuration locale par navigateur via localStorage.
 
 (() => {
-  const VERSION = "0.7.0";
+  const VERSION = "0.8.0";
 
   const STORAGE_KEY =
     "activhome_feedback_config";
@@ -887,6 +893,123 @@
   }
 
   // =========================================================
+  // BUTTON-CARD (custom:button-card)
+  //
+  // L'élément touché est une simple ha-card, sans balise ni
+  // rôle de bouton : on lit la configuration de la carte
+  // (fusionnée avec ses modèles) pour savoir ce qu'elle fait.
+  // Renvoie null si le toucher n'est pas sur une button-card.
+  // =========================================================
+
+  function getButtonCardConfig(
+    path
+  ) {
+    for (const element of path) {
+      if (
+        !(
+          element instanceof
+          Element
+        )
+      ) {
+        continue;
+      }
+
+      if (
+        element.tagName
+          ?.toLowerCase() ===
+        "button-card"
+      ) {
+        return (
+          element._config ||
+          element.config ||
+          {}
+        );
+      }
+    }
+
+    return null;
+  }
+
+  function buttonCardAction(
+    config,
+    key
+  ) {
+    const action =
+      config?.[key]?.action;
+
+    return typeof action ===
+      "string"
+      ? action
+      : "";
+  }
+
+  // Une button-card sans aucune action (toucher, appui long,
+  // double toucher à « none ») reste muette.
+  function isButtonCardInteractive(
+    config
+  ) {
+    const tap =
+      buttonCardAction(
+        config,
+        "tap_action"
+      );
+
+    if (tap !== "none") {
+      return true;
+    }
+
+    return (
+      [
+        "hold_action",
+        "double_tap_action",
+      ].some((key) => {
+        const action =
+          buttonCardAction(
+            config,
+            key
+          );
+
+        return (
+          action &&
+          action !== "none"
+        );
+      })
+    );
+  }
+
+  function isButtonCardNavigation(
+    config
+  ) {
+    const tap =
+      buttonCardAction(
+        config,
+        "tap_action"
+      );
+
+    if (tap === "navigate") {
+      return true;
+    }
+
+    if (tap === "javascript") {
+      const code = String(
+        config.tap_action
+          .javascript || ""
+      );
+
+      return (
+        code.includes(
+          "history.back"
+        ) ||
+        code.includes(
+          "location.assign"
+        )
+      );
+    }
+
+    return false;
+  }
+
+  // =========================================================
   // NAVIGATION
   // =========================================================
 
@@ -1039,6 +1162,39 @@
       ) {
         triggerFeedback(
           config.slider,
+          event.target
+        );
+
+        return;
+      }
+
+      // -----------------------------------------------------
+      // BUTTON-CARD
+      // -----------------------------------------------------
+
+      const buttonCard =
+        getButtonCardConfig(
+          path
+        );
+
+      if (
+        buttonCard &&
+        !isInteractive(path)
+      ) {
+        if (
+          !isButtonCardInteractive(
+            buttonCard
+          )
+        ) {
+          return;
+        }
+
+        triggerFeedback(
+          isButtonCardNavigation(
+            buttonCard
+          )
+            ? config.navigation
+            : config.command,
           event.target
         );
 
